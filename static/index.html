@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Performance Analytics</title>
+    <!-- Fonts and Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-logo">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <h2>EduTrack</h2>
+            </div>
+            <nav class="sidebar-menu">
+                <a href="#" class="menu-item active" data-tab="dashboard" id="btn-tab-dashboard">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#" class="menu-item" data-tab="students" id="btn-tab-students">
+                    <i class="fa-solid fa-users"></i>
+                    <span>Student Records</span>
+                </a>
+                <a href="#" class="menu-item" data-tab="sandbox" id="btn-tab-sandbox">
+                    <i class="fa-solid fa-database"></i>
+                    <span>SQL Sandbox</span>
+                </a>
+                <a href="#" class="menu-item" data-tab="predictor" id="btn-tab-predictor">
+                    <i class="fa-solid fa-brain"></i>
+                    <span>Grade Predictor</span>
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="status-indicator">
+                    <span class="dot pulse green"></span>
+                    <span>SQLite Connected</span>
+                </div>
+                <div class="app-version">v1.1.0</div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="main-header">
+                <div class="header-title">
+                    <span class="breadcrumb">Platform / <span id="current-breadcrumb">Dashboard</span></span>
+                    <h1 id="page-title">Analytics Overview</h1>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-secondary" id="btn-refresh-data" title="Refresh Platform Data">
+                        <i class="fa-solid fa-rotate"></i> Sync Data
+                    </button>
+                </div>
+            </header>
+
+            <!-- Dashboard View -->
+            <section class="tab-panel active" id="tab-dashboard">
+
+                <!-- ===== UPLOAD LANDING STATE (shown when no data) ===== -->
+                <div id="dashboard-upload-state" style="display:none;">
+                    <div class="upload-landing-wrapper">
+                        <div class="upload-landing-card card">
+                            <div class="upload-icon-ring">
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
+                            </div>
+                            <h2>Upload Your Dataset to Begin</h2>
+                            <p class="upload-desc">Import a CSV file containing student performance data to unlock the full analytics dashboard — grade distributions, subject comparisons, attendance insights and more.</p>
+
+                            <div class="upload-drop-zone" id="upload-drop-zone">
+                                <i class="fa-solid fa-file-csv upload-drop-icon"></i>
+                                <p class="upload-drop-title">Drag &amp; drop your CSV file here</p>
+                                <p class="upload-drop-subtitle">or click to browse files</p>
+                                <input type="file" id="dashboard-upload-input" accept=".csv" style="display:none;">
+                                <button class="btn btn-primary btn-upload-browse" id="btn-browse-csv">
+                                    <i class="fa-solid fa-folder-open"></i> Browse CSV File
+                                </button>
+                            </div>
+
+                            <div class="upload-progress-wrapper" id="upload-progress-wrapper" style="display:none;">
+                                <div class="upload-progress-bar-track">
+                                    <div class="upload-progress-bar-fill" id="upload-progress-bar"></div>
+                                </div>
+                                <span class="upload-progress-label" id="upload-progress-label">Uploading &amp; analysing...</span>
+                            </div>
+
+                            <div class="upload-format-hint">
+                                <i class="fa-solid fa-circle-info"></i>
+                                <span>Expected columns: <code>student_name</code> (or <code>first_name</code> + <code>last_name</code>), <code>subject_name</code>, <code>final_grade</code>, <code>midterm_grade</code>, <code>attendance_rate</code>, <code>study_hours_per_week</code>, <code>grade_level</code>, <code>semester</code></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== ANALYTICS STATE (shown after data is loaded) ===== -->
+                <div id="dashboard-analytics-state" style="display:none;">
+                    <!-- Header row with dataset info and clear button -->
+                    <div class="analytics-header-row">
+                        <div class="dataset-badge">
+                            <i class="fa-solid fa-database"></i>
+                            <span id="dataset-badge-label">Dataset loaded</span>
+                        </div>
+                        <div style="display:flex; gap: 10px; align-items:center;">
+                            <div class="upload-btn-wrapper">
+                                <button class="btn btn-secondary btn-sm" id="btn-reupload-csv">
+                                    <i class="fa-solid fa-file-import"></i> Upload New Dataset
+                                </button>
+                                <input type="file" id="reupload-input" accept=".csv" style="display:none;">
+                            </div>
+                            <button class="btn btn-danger-outline btn-sm" id="btn-clear-data">
+                                <i class="fa-solid fa-trash"></i> Clear Data
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- KPI cards -->
+                    <div class="metrics-grid">
+                        <div class="metric-card bg-gradient-primary">
+                            <div class="card-content">
+                                <span class="metric-label">Total Students</span>
+                                <h3 id="stat-total-students">--</h3>
+                                <span class="metric-delta"><i class="fa-solid fa-user-check"></i> Enrolled</span>
+                            </div>
+                            <div class="card-icon"><i class="fa-solid fa-user-graduate"></i></div>
+                        </div>
+                        <div class="metric-card bg-gradient-secondary">
+                            <div class="card-content">
+                                <span class="metric-label">Class Average</span>
+                                <h3 id="stat-class-average">--%</h3>
+                                <span class="metric-delta"><i class="fa-solid fa-arrow-trend-up"></i> Cohort mean</span>
+                            </div>
+                            <div class="card-icon"><i class="fa-solid fa-award"></i></div>
+                        </div>
+                        <div class="metric-card bg-gradient-accent">
+                            <div class="card-content">
+                                <span class="metric-label">Top Subject</span>
+                                <h3 id="stat-top-subject">--</h3>
+                                <span class="metric-delta"><i class="fa-solid fa-crown"></i> Leading course</span>
+                            </div>
+                            <div class="card-icon"><i class="fa-solid fa-book-open"></i></div>
+                        </div>
+                        <div class="metric-card bg-gradient-danger">
+                            <div class="card-content">
+                                <span class="metric-label">At-Risk Students</span>
+                                <h3 id="stat-at-risk">--</h3>
+                                <span class="metric-delta"><i class="fa-solid fa-triangle-exclamation"></i> Action required</span>
+                            </div>
+                            <div class="card-icon"><i class="fa-solid fa-circle-exclamation"></i></div>
+                        </div>
+                    </div>
+
+                    <!-- Charts Area -->
+                    <div class="dashboard-grid">
+                        <div class="chart-container-card">
+                            <div class="chart-header">
+                                <div class="chart-title">
+                                    <h3>Academic Visualization Reports</h3>
+                                    <p>Rendered dynamically using Matplotlib &amp; Pandas statistical pipelines</p>
+                                </div>
+                                <div class="chart-selectors">
+                                    <button class="chart-sel-btn active" data-chart="grade_distribution" id="chart-sel-dist">Distribution</button>
+                                    <button class="chart-sel-btn" data-chart="study_hours_vs_grade" id="chart-sel-study">Study vs Grade</button>
+                                    <button class="chart-sel-btn" data-chart="subject_performance" id="chart-sel-sub">Subject averages</button>
+                                    <button class="chart-sel-btn" data-chart="attendance_vs_grade" id="chart-sel-attendance">Attendance influence</button>
+                                </div>
+                            </div>
+                            <div class="chart-body">
+                                <div class="chart-wrapper">
+                                    <img src="" id="dashboard-chart-img" alt="Matplotlib Analytics Report">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Student Database View -->
+            <section class="tab-panel" id="tab-students">
+                <div class="data-toolbar">
+                    <div class="search-filters">
+                        <div class="input-group">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="filter-search" placeholder="Search by name...">
+                        </div>
+                        <select id="filter-grade-level">
+                            <option value="">All Grade Levels</option>
+                            <option value="Freshman">Freshman</option>
+                            <option value="Sophomore">Sophomore</option>
+                            <option value="Junior">Junior</option>
+                            <option value="Senior">Senior</option>
+                        </select>
+                        <label class="checkbox-container">
+                            <input type="checkbox" id="filter-risk">
+                            <span class="checkmark"></span>
+                            Show At-Risk Only
+                        </label>
+                    </div>
+                    <div class="toolbar-actions">
+                        <button class="btn btn-primary" id="btn-add-student"><i class="fa-solid fa-plus"></i> Add Student</button>
+                        <button class="btn btn-secondary" id="btn-export-csv"><i class="fa-solid fa-file-export"></i> Export CSV</button>
+                        <div class="upload-btn-wrapper">
+                            <button class="btn btn-secondary"><i class="fa-solid fa-file-import"></i> Import CSV</button>
+                            <input type="file" id="btn-import-csv" accept=".csv">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-container card">
+                    <table id="students-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Gender</th>
+                                <th>Grade Level</th>
+                                <th>Attendance Rate</th>
+                                <th>Avg Grade</th>
+                                <th>Academic Status</th>
+                                <th class="text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="students-table-body">
+                            <!-- Populated dynamically via Javascript -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- SQL Sandbox View -->
+            <section class="tab-panel" id="tab-sandbox">
+                <div class="sandbox-grid">
+                    <!-- Left Sidebar schema and shortcuts -->
+                    <div class="sandbox-sidebar card">
+                        <h3>Database Schema</h3>
+                        <div class="schema-explorer">
+                            <div class="schema-table">
+                                <div class="schema-table-header"><i class="fa-solid fa-table"></i> students</div>
+                                <ul class="schema-cols">
+                                    <li>id <span class="col-type">INTEGER (PK)</span></li>
+                                    <li>first_name <span class="col-type">TEXT</span></li>
+                                    <li>last_name <span class="col-type">TEXT</span></li>
+                                    <li>gender <span class="col-type">TEXT</span></li>
+                                    <li>grade_level <span class="col-type">TEXT</span></li>
+                                    <li>attendance_rate <span class="col-type">REAL</span></li>
+                                    <li>enrollment_year <span class="col-type">INTEGER</span></li>
+                                </ul>
+                            </div>
+                            <div class="schema-table">
+                                <div class="schema-table-header"><i class="fa-solid fa-table"></i> subjects</div>
+                                <ul class="schema-cols">
+                                    <li>id <span class="col-type">INTEGER (PK)</span></li>
+                                    <li>subject_name <span class="col-type">TEXT</span></li>
+                                </ul>
+                            </div>
+                            <div class="schema-table">
+                                <div class="schema-table-header"><i class="fa-solid fa-table"></i> grades</div>
+                                <ul class="schema-cols">
+                                    <li>id <span class="col-type">INTEGER (PK)</span></li>
+                                    <li>student_id <span class="col-type">INTEGER (FK)</span></li>
+                                    <li>subject_id <span class="col-type">INTEGER (FK)</span></li>
+                                    <li>midterm_grade <span class="col-type">REAL</span></li>
+                                    <li>final_grade <span class="col-type">REAL</span></li>
+                                    <li>study_hours_per_week <span class="col-type">REAL</span></li>
+                                    <li>semester <span class="col-type">TEXT</span></li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <hr class="divider">
+
+                        <h3>SQL Templates</h3>
+                        <div class="query-shortcuts">
+                            <button class="sql-template-btn" data-sql="SELECT * FROM students LIMIT 10;">
+                                Select Top 10 Students
+                            </button>
+                            <button class="sql-template-btn" data-sql="SELECT s.grade_level, AVG(g.final_grade) as avg_grade, AVG(s.attendance_rate) as avg_attendance FROM students s JOIN grades g ON s.id = g.student_id GROUP BY s.grade_level;">
+                                Statistics by Grade Level
+                            </button>
+                            <button class="sql-template-btn" data-sql="SELECT sub.subject_name, AVG(g.final_grade) as avg_final_grade, AVG(g.study_hours_per_week) as avg_study_hours FROM grades g JOIN subjects sub ON g.subject_id = sub.id GROUP BY sub.subject_name ORDER BY avg_final_grade DESC;">
+                                Average Grades by Subject
+                            </button>
+                            <button class="sql-template-btn" data-sql="SELECT first_name, last_name, attendance_rate FROM students WHERE attendance_rate < 80.0 ORDER BY attendance_rate ASC;">
+                                Students with Attendance &lt; 80%
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right Side Sandbox Editor -->
+                    <div class="sandbox-main">
+                        <div class="sql-editor-card card">
+                            <div class="editor-header">
+                                <span><i class="fa-solid fa-terminal text-primary"></i> SQL Query Editor</span>
+                                <button class="btn btn-primary" id="btn-run-query">
+                                    <i class="fa-solid fa-play"></i> Execute Query
+                                </button>
+                            </div>
+                            <div class="editor-textarea-wrapper">
+                                <textarea id="sql-query-input" spellcheck="false">SELECT * FROM students LIMIT 10;</textarea>
+                            </div>
+                        </div>
+
+                        <!-- SQL Console Outputs -->
+                        <div class="sql-result-card card">
+                            <div class="result-header">
+                                <span><i class="fa-solid fa-circle-info"></i> Query Console Result</span>
+                                <span id="sql-status" class="sql-status-badge text-muted">Ready</span>
+                            </div>
+                            <div class="result-table-wrapper" id="sql-result-table-container">
+                                <div class="empty-state">
+                                    <i class="fa-solid fa-table-list"></i>
+                                    <p>Execute a SELECT query above to inspect database records.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Grade Predictor / Simulator View -->
+            <section class="tab-panel" id="tab-predictor">
+                <div class="predictor-grid">
+                    <!-- Sliders controls card -->
+                    <div class="predictor-controls card">
+                        <h3>Hypothetical Student Parameters</h3>
+                        <p class="section-desc">Adjust variables to simulate final performance predictions compiled via Pandas regression workflows.</p>
+                        
+                        <div class="range-slider-group">
+                            <div class="slider-info">
+                                <label for="predict-midterm"><i class="fa-solid fa-file-pen text-primary"></i> Midterm Exam Grade</label>
+                                <span class="val-display" id="val-predict-midterm">80%</span>
+                            </div>
+                            <input type="range" id="predict-midterm" min="0" max="100" value="80" class="range-slider">
+                        </div>
+
+                        <div class="range-slider-group">
+                            <div class="slider-info">
+                                <label for="predict-study"><i class="fa-solid fa-clock text-secondary"></i> Study Hours / Week</label>
+                                <span class="val-display" id="val-predict-study">8.0 hrs</span>
+                            </div>
+                            <input type="range" id="predict-study" min="0" max="20" step="0.5" value="8" class="range-slider">
+                        </div>
+
+                        <div class="range-slider-group">
+                            <div class="slider-info">
+                                <label for="predict-attendance"><i class="fa-solid fa-calendar-check text-accent"></i> Attendance Rate</label>
+                                <span class="val-display" id="val-predict-attendance">90%</span>
+                            </div>
+                            <input type="range" id="predict-attendance" min="0" max="100" value="90" class="range-slider">
+                        </div>
+                    </div>
+
+                    <!-- Output Forecast Display Card -->
+                    <div class="predictor-result bg-glass card">
+                        <h3>Forecasting Summary Report</h3>
+                        <div class="prediction-large-output">
+                            <div class="grade-letter-container">
+                                <span id="pred-letter-grade">B</span>
+                                <span class="grade-subtext">Estimated Grade Letter</span>
+                            </div>
+                            <div class="grade-percentage-container">
+                                <h2 id="pred-final-grade">81.5%</h2>
+                                <p>Predicted Final Score</p>
+                                <div class="grade-delta-indicator" id="pred-delta-wrapper">
+                                    <i class="fa-solid fa-arrow-trend-up" id="pred-delta-icon"></i>
+                                    <span id="pred-grade-change">+1.5%</span> from Midterm
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <hr class="divider">
+                        
+                        <div class="academic-risk-alert" id="pred-risk-card">
+                            <div class="risk-icon" id="pred-risk-icon-wrapper"><i class="fa-solid fa-shield-halved"></i></div>
+                            <div class="risk-content">
+                                <h4 id="pred-risk-title">Normal Academic Standing</h4>
+                                <p id="pred-risk-desc">The simulated parameters show stable performance. Student is low risk.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Add/Edit Student Modal -->
+    <div class="modal-overlay" id="student-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="student-modal-title">Add New Student</h3>
+                <button class="modal-close-btn" id="btn-close-student-modal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="student-form">
+                <input type="hidden" id="student-id-field">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="student-first-name">First Name</label>
+                        <input type="text" id="student-first-name" required placeholder="e.g. John">
+                    </div>
+                    <div class="form-group">
+                        <label for="student-last-name">Last Name</label>
+                        <input type="text" id="student-last-name" required placeholder="e.g. Doe">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="student-gender">Gender</label>
+                        <select id="student-gender" required>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="student-grade-level">Grade Level</label>
+                        <select id="student-grade-level" required>
+                            <option value="Freshman">Freshman</option>
+                            <option value="Sophomore">Sophomore</option>
+                            <option value="Junior">Junior</option>
+                            <option value="Senior">Senior</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="student-attendance">Attendance Rate (%)</label>
+                        <input type="number" id="student-attendance" step="0.1" min="0" max="100" required placeholder="e.g. 92.5">
+                    </div>
+                    <div class="form-group">
+                        <label for="student-enrollment">Enrollment Year</label>
+                        <input type="number" id="student-enrollment" min="2000" max="2100" required placeholder="e.g. 2025">
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" id="btn-cancel-student-form">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-save-student">Save Student</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Report Card Modal (View Student Profile & Add Grade) -->
+    <div class="modal-overlay" id="report-card-modal">
+        <div class="modal-card wide">
+            <div class="modal-header">
+                <h3>Student Academic Report Card</h3>
+                <button class="modal-close-btn" id="btn-close-report-modal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="report-card-grid">
+                <!-- Info Summary -->
+                <div class="report-sidebar">
+                    <div class="profile-header">
+                        <div class="profile-avatar"><i class="fa-solid fa-user-ninja"></i></div>
+                        <h4 id="report-student-name">Jane Smith</h4>
+                        <span class="badge" id="report-student-grade-level">Junior</span>
+                    </div>
+                    <ul class="profile-details-list">
+                        <li>
+                            <span class="detail-label">Gender:</span>
+                            <span id="report-student-gender">Female</span>
+                        </li>
+                        <li>
+                            <span class="detail-label">Attendance:</span>
+                            <span id="report-student-attendance">95%</span>
+                        </li>
+                        <li>
+                            <span class="detail-label">Class Average:</span>
+                            <span id="report-student-avg-grade" class="text-primary font-bold">85%</span>
+                        </li>
+                        <li>
+                            <span class="detail-label">Enrollment:</span>
+                            <span id="report-student-enrollment">2024</span>
+                        </li>
+                    </ul>
+                </div>
+                <!-- Grade entries table and addition form -->
+                <div class="report-main">
+                    <h3>Course Grade History</h3>
+                    <div class="table-container small">
+                        <table id="grades-table">
+                            <thead>
+                                <th>Subject</th>
+                                <th>Semester</th>
+                                <th>Study Hours</th>
+                                <th>Midterm</th>
+                                <th>Final Grade</th>
+                            </thead>
+                            <tbody id="grades-table-body">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="add-grade-form-wrapper">
+                        <h4>Add Grade Entry</h4>
+                        <form id="add-grade-form">
+                            <div class="form-row-three">
+                                <div class="form-group">
+                                    <label for="grade-subject">Subject Name</label>
+                                    <input type="text" id="grade-subject" list="subjects-datalist" required placeholder="e.g. Science">
+                                    <datalist id="subjects-datalist">
+                                        <option value="Mathematics"></option>
+                                        <option value="Science"></option>
+                                        <option value="English"></option>
+                                        <option value="History"></option>
+                                        <option value="Computer Science"></option>
+                                    </datalist>
+                                </div>
+                                <div class="form-group">
+                                    <label for="grade-semester">Semester</label>
+                                    <select id="grade-semester" required>
+                                        <option value="Fall 2024">Fall 2024</option>
+                                        <option value="Spring 2025">Spring 2025</option>
+                                        <option value="Fall 2025">Fall 2025</option>
+                                        <option value="Spring 2026">Spring 2026</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="grade-study-hours">Study Hours / Wk</label>
+                                    <input type="number" id="grade-study-hours" step="0.5" min="0" max="168" required placeholder="e.g. 5.5">
+                                </div>
+                            </div>
+                            <div class="form-row-two">
+                                <div class="form-group">
+                                    <label for="grade-midterm">Midterm Score (%)</label>
+                                    <input type="number" id="grade-midterm" step="0.1" min="0" max="100" required placeholder="e.g. 85.0">
+                                </div>
+                                <div class="form-group">
+                                    <label for="grade-final">Final Score (%)</label>
+                                    <input type="number" id="grade-final" step="0.1" min="0" max="100" required placeholder="e.g. 88.5">
+                                </div>
+                            </div>
+                            <div class="form-actions right">
+                                <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Add Grade</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
